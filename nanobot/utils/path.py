@@ -6,6 +6,8 @@ from urllib.parse import urlparse
 
 
 def abbreviate_path(path: str, max_len: int = 40) -> str:
+    if max_len <= 0:
+        return ""
     if not path:
         return path
 
@@ -28,6 +30,12 @@ def abbreviate_path(path: str, max_len: int = 40) -> str:
         return normalized[:max_len - 1] + "\u2026"
 
     basename = parts[-1]
+    if len(basename) + 2 > max_len:
+        # "…/" + basename alone would exceed max_len; truncate the
+        # basename itself, keeping a trailing ellipsis to show it.
+        if max_len <= 3:
+            return basename[: max_len - 1] + "\u2026"
+        return "\u2026/" + basename[: max_len - 3] + "\u2026"
     budget = max_len - len(basename) - 3
 
     kept: list[str] = []
@@ -68,8 +76,13 @@ def _abbreviate_url(url: str, max_len: int = 40) -> str:
 
     budget = max_len - len(domain) - len(basename) - 4
     if budget < 0:
-        trunc = max_len - len(domain) - 5
-        return domain + "/\u2026/" + (basename[:trunc] if trunc > 0 else "")
+        # Reserve room for "/…/", at least one basename character, and a
+        # trailing ellipsis; if the domain alone leaves no such room,
+        # truncate the domain instead.
+        trunc = max_len - len(domain) - 4
+        if trunc < 1:
+            return domain[: max_len - 1] + "\u2026"
+        return domain + "/\u2026/" + basename[:trunc] + "\u2026"
 
     kept: list[str] = []
     for seg in reversed(segments[:-1]):
